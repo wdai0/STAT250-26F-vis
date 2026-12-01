@@ -42,6 +42,14 @@
     }
   },
   {
+    "id": "exploring-linear-regression",
+    "title": "Exploring Linear Regression",
+    "description": "Drag any of 30 observations or shuffle their pairings to see how the fitted line, correlation, and marginal histograms respond.",
+    "source": "sources/exploring-linear-regression.html",
+    "category": "Linear regression",
+    "kind": "visualization"
+  },
+  {
     "id": "least-squares",
     "title": "Finding the least-squares line",
     "description": "Move a regression line through a scatterplot and watch the signed and squared residuals change.",

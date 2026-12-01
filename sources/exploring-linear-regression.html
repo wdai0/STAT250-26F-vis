@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exploring Linear Regression · STAT 250</title>
+<!-- SHARED_THEME -->
+<style>
+  :root {
+    color-scheme: light;
+    --ink: #20384f;
+    --muted: #516477;
+    --blue: #315ea4;
+    --blue-light: #94b1d9;
+    --orange: #b14e28;
+    --border: #d4dee7;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color: var(--ink);
+    background: #f6f8fb;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: inherit; color: inherit; line-height: 1.4; }
+  main { width: min(100%, 1440px); margin: 0 auto; padding: clamp(16px, 3vw, 42px); }
+  header, .actions, button, .chart-head, .switch-row { display: flex; align-items: center; }
+  header { justify-content: space-between; flex-wrap: wrap; gap: 14px 20px; margin-bottom: 24px; }
+  h1 { margin: 0; font-size: clamp(29px, 3.1vw, 48px); line-height: 1.14; letter-spacing: -.045em; font-weight: 650; }
+  .actions { flex-wrap: wrap; gap: 9px; }
+  button { justify-content: center; gap: 9px; min-height: 44px; padding: 9px 16px; font: inherit; font-size: 16px; font-weight: 600; line-height: 1.3; border: 1px solid var(--border); border-radius: 7px; background: white; color: var(--ink); cursor: pointer; }
+  button:hover { background: #edf2f8; }
+  #shuffle { background: var(--blue); color: white; border-color: var(--blue); }
+  #shuffle:hover { background: #234b88; }
+  #shuffle:disabled { opacity: .7; cursor: progress; }
+  button svg { width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  :focus-visible { outline: 3px solid #3171bf; outline-offset: 3px; }
+  .workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(252px, 23%); border: 1px solid var(--border); border-radius: 12px; background: #fff; overflow: hidden; }
+  figure { min-width: 0; margin: 0; padding: 20px clamp(10px, 2vw, 30px) 10px; }
+  .chart-head { justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; padding: 0 0 4px; }
+  h2, legend { margin: 0; font-size: 19px; font-weight: 650; line-height: 1.35; letter-spacing: -.014em; }
+  .hint { color: var(--muted); font-size: 15px; }
+  #chart { display: block; width: 100%; height: clamp(395px, calc(100svh - 166px), 660px); user-select: none; -webkit-user-select: none; }
+  .grid { stroke: #e1e7ed; stroke-width: 1; }
+  .axis { stroke: #8597a7; stroke-width: 1.4; }
+  .ruler { stroke: #99aaba; stroke-width: 1; }
+  .tick, .count-tick { font-family: inherit; fill: var(--muted); font-variant-numeric: tabular-nums; }
+  .tick { font-size: 17px; }
+  .count-tick { font-size: 14px; }
+  .variable { fill: var(--ink); font: italic 23px Georgia, serif; }
+  .bar { fill: var(--blue-light); }
+  .bar.selected { fill: var(--blue); stroke: #1a457e; stroke-width: 1.5; }
+  .fit { stroke: var(--orange); stroke-width: 3; }
+  .guide { stroke: #456f9f; stroke-width: 1.6; stroke-dasharray: 4 5; opacity: .66; }
+  .dot { fill: var(--blue); stroke: white; stroke-width: 1.6; }
+  .handle { fill: transparent; }
+  .point { cursor: grab; touch-action: none; outline: none; }
+  .point:active { cursor: grabbing; }
+  #chart.dragging { touch-action: none; cursor: grabbing; }
+  #chart.shuffling .point { cursor: progress; }
+  .ring { stroke: var(--ink); stroke-width: 2; fill: none; pointer-events: none; }
+  aside { border-left: 1px solid var(--border); background: #fbfcfe; padding: clamp(19px, 2vw, 30px); min-width: 0; }
+  fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+  legend { padding: 0; margin-bottom: 13px; }
+  .options { display: grid; gap: 6px; }
+  .option { display: flex; align-items: center; gap: 10px; padding: 9px 11px; min-height: 42px; border: 1px solid transparent; border-radius: 6px; font-size: 16px; line-height: 1.35; cursor: pointer; }
+  .option:hover { background: #eff3f8; }
+  .option:has(input:checked) { background: #eaf1fb; border-color: #c3d4ec; color: #244a81; font-weight: 600; }
+  input { accent-color: var(--blue); cursor: pointer; }
+  .option input { margin: 0; width: 17px; height: 17px; flex-shrink: 0; }
+  .summaries { margin: 23px 0 0; padding: 22px 0 0; border-top: 1px solid var(--border); }
+  .stat + .stat { margin-top: 24px; }
+  dt { color: var(--muted); font-size: clamp(15px, 1.25vw, 18px); }
+  dd { margin: 4px 0 0; font-size: clamp(25px, 2.2vw, 33px); font-variant-numeric: tabular-nums; letter-spacing: -.025em; }
+  .math { font-family: Georgia, "Times New Roman", serif; font-style: italic; }
+  .eq { font-size: clamp(20px, 1.75vw, 26px); white-space: nowrap; }
+  .fit-key { display: inline-block; width: 22px; height: 3px; margin-right: 8px; background: var(--orange); vertical-align: middle; }
+  .switch-row { position: relative; width: fit-content; min-height: 44px; gap: 10px; cursor: pointer; font-size: 16px; }
+  .switch-row input { position: absolute; width: 37px; height: 22px; margin: 0; opacity: 0; }
+  .track { position: relative; width: 37px; height: 22px; border: 1px solid #647589; border-radius: 14px; background: #778697; }
+  .track::after { content: ""; position: absolute; width: 16px; height: 16px; left: 2px; top: 2px; border-radius: 50%; background: white; }
+  .switch-row input:checked + .track { background: var(--blue); border-color: var(--blue); }
+  .switch-row input:checked + .track::after { left: 17px; }
+  .switch-row input:focus-visible + .track { outline: 3px solid #3171bf; outline-offset: 3px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (max-width: 760px) {
+    main { padding: 15px; }
+    header { margin-bottom: 15px; }
+    .workspace { grid-template-columns: 1fr; }
+    figure { padding: 14px 12px 0; }
+    #chart { height: clamp(310px, 66vw, 450px); }
+    aside { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 16px; border-left: 0; border-top: 1px solid var(--border); }
+    .summaries { margin: 0; padding: 0; border: 0; }
+    .stat + .stat { margin-top: 12px; }
+    .option { padding: 5px; }
+  }
+  @media (max-width: 475px) {
+    main { padding: 12px 8px; }
+    header { padding: 0 5px; }
+    aside { grid-template-columns: 1fr; gap: 13px; }
+    legend { margin-bottom: 5px; }
+    .options { gap: 0; }
+    .summaries { display: flex; flex-wrap: wrap; gap: 14px 22px; padding-top: 14px; border-top: 1px solid var(--border); }
+    .stat + .stat { margin: 0; }
+    .tick { font-size: 14px; }
+    .count-tick { font-size: 12px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Exploring Linear Regression</h1>
+    <div class="actions">
+      <button type="button" id="shuffle"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h3c4 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3c2 0 3.6-2.6 5-5m2-3c1.7-2.6 3-4 5-4h3m-3-3 3 3-3 3"/></svg>Shuffle pairings</button>
+      <button type="button" id="reset"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7m-1-7V4m0 6h6"/></svg>Reset</button>
+    </div>
+  </header>
+  <div class="workspace">
+    <figure aria-labelledby="plot-heading">
+      <div class="chart-head"><h2 id="plot-heading">Paired observations</h2><span class="hint">Drag a point</span></div>
+      <svg id="chart" role="group" aria-labelledby="chart-title chart-desc">
+        <title id="chart-title">Scatterplot with marginal histograms</title>
+        <desc id="chart-desc">Both variables range from 0 to 10. Each histogram bin spans two units. Select a point to link it to its bins. Tab between points and use the arrow keys to move a focused point. Hold Shift for larger steps.</desc>
+        <defs><clipPath id="plot-clip"><rect id="clip-rect"/></clipPath></defs>
+        <g id="frame" aria-hidden="true"></g>
+        <g id="histograms" aria-hidden="true"></g>
+        <g clip-path="url(#plot-clip)" pointer-events="none" aria-hidden="true">
+          <line id="fit" class="fit"/>
+          <g id="guides" visibility="hidden"><line class="guide"/><line class="guide"/></g>
+        </g>
+        <g id="dots"></g>
+        <circle id="halo" class="ring" visibility="hidden" aria-hidden="true"/>
+      </svg>
+    </figure>
+    <aside aria-label="Starting pattern and statistics">
+      <fieldset>
+        <legend>Starting pattern</legend>
+        <div class="options">
+          <label class="option"><input type="radio" name="pattern" value="positive" checked>Positive association</label>
+          <label class="option"><input type="radio" name="pattern" value="little">Little linear association</label>
+          <label class="option"><input type="radio" name="pattern" value="negative">Negative association</label>
+        </div>
+      </fieldset>
+      <div class="readouts">
+      <dl class="summaries">
+        <div class="stat"><dt>Correlation</dt><dd><i class="math">r</i> = <span id="r"></span></dd></div>
+        <div class="stat"><dt>Coefficient of determination</dt><dd><i class="math">R</i>² = <span id="r2"></span></dd></div>
+        <div class="stat"><dt><span class="fit-key" aria-hidden="true"></span>Fitted line</dt><dd class="eq" id="equation"></dd></div>
+      </dl>
+      <label class="switch-row"><input id="show-line" type="checkbox" role="switch" checked><span class="track" aria-hidden="true"></span>Show line</label>
+      </div>
+    </aside>
+  </div>
+  <span id="announcement" class="sr-only" role="status"></span>
+  <!-- AUTHORSHIP -->
+</main>
+<script>
+(() => {
+  'use strict';
+  const xValues = [
+    0.8, 1.6, 2.3, 3.1, 3.6, 4.1, 4.3, 4.6, 4.8, 4.9,
+    5.2, 5.4, 5.8, 6.2, 6.7, 7.1, 7.4, 7.8, 8.5, 9.3,
+    1.2, 2.0, 2.8, 3.8, 4.5, 5.6, 6.5, 7.0, 8.1, 8.9
+  ];
+  // Every preset uses the same two marginal distributions.
+  const patterns = {
+    positive: [
+      2.2, 1.8, 1.1, 2.6, 2.9, 3.8, 4.3, 6.2, 6.4, 4.7,
+      6.7, 5.4, 3.3, 5.8, 4.1, 4.9, 6.9, 8.5, 7.4, 9.2,
+      0.7, 1.5, 3.5, 5.1, 5.6, 2.5, 4.5, 8.2, 6.1, 7.8
+    ],
+    little:   [
+      2.9, 6.7, 4.1, 3.8, 9.2, 1.8, 4.9, 2.2, 4.7, 6.2,
+      7.4, 5.8, 6.9, 5.4, 4.3, 1.1, 8.5, 3.3, 6.4, 2.6,
+      6.1, 4.5, 0.7, 2.5, 7.8, 5.1, 8.2, 5.6, 1.5, 3.5
+    ],
+    negative: [
+      9.2, 6.4, 7.4, 6.2, 5.4, 8.5, 6.7, 5.8, 3.8, 4.1,
+      4.7, 4.3, 2.9, 4.9, 6.9, 3.3, 2.2, 1.8, 2.6, 1.1,
+      7.8, 6.1, 8.2, 4.5, 5.1, 5.6, 1.5, 0.7, 3.5, 2.5
+    ]
+  };
+  const bins = 5;
+  const max = 10;
+  const byId = id => document.getElementById(id);
+  const chart = byId('chart');
+  const fit = byId('fit');
+  const guides = byId('guides');
+  const halo = byId('halo');
+  const lineToggle = byId('show-line');
+  const shuffleButton = byId('shuffle');
+  let pattern = 'positive';
+  let points, counts, layout;
+  let selected = null;
+  let drag = null;
+  let animation = null;
+
+  function attrs(node, values) {
+    for (const [key, value] of Object.entries(values)) node.setAttribute(key, value);
+    return node;
+  }
+  function svg(parent, tag, attributes) {
+    const child = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    parent.appendChild(child);
+    return attrs(child, attributes);
+  }
+  function segment(parent, x1, y1, x2, y2, className) {
+    return svg(parent, 'line', { x1, y1, x2, y2, class: className });
+  }
+  function label(parent, x, y, content, className, anchor = 'middle') {
+    const node = svg(parent, 'text', { x, y, class: className, 'text-anchor': anchor });
+    node.textContent = content;
+    return node;
+  }
+  const clamp = v => Math.min(max, Math.max(0, v));
+  const bin = v => Math.min(bins - 1, Math.floor(clamp(v) / max * bins));
+  const px = x => layout.left + layout.width * x / max;
+  const py = y => layout.bottom - layout.height * y / max;
+
+  function tally() {
+    counts = { x: Array(bins).fill(0), y: Array(bins).fill(0) };
+    for (const p of points) {
+      counts.x[bin(p.x)]++;
+      counts.y[bin(p.y)]++;
+    }
+  }
+  function statistics() {
+    // Center relative to one observation first so constant coordinates yield exactly zero variance.
+    const base = points[0];
+    let dxMean = 0, dyMean = 0;
+    for (const p of points) { dxMean += p.x - base.x; dyMean += p.y - base.y; }
+    dxMean /= points.length;
+    dyMean /= points.length;
+    let xx = 0, yy = 0, xy = 0;
+    for (const p of points) {
+      const dx = (p.x - base.x) - dxMean, dy = (p.y - base.y) - dyMean;
+      xx += dx * dx; yy += dy * dy; xy += dx * dy;
+    }
+    const slope = xx > 0 ? xy / xx : null;
+    const intercept = slope === null ? null : (base.y + dyMean) - slope * (base.x + dxMean);
+    const r = xx > 0 && yy > 0 ? Math.max(-1, Math.min(1, xy / Math.sqrt(xx * yy))) : null;
+    return { slope, intercept, r };
+  }
+  function fixed(value) {
+    return (Math.abs(value) < 0.005 ? 0 : value).toFixed(2).replace('-', '−');
+  }
+  const hist = byId('histograms');
+  const bars = Array.from({ length: bins }, () => ({
+    x: svg(hist, 'rect', { class: 'bar' }), y: svg(hist, 'rect', { class: 'bar' })
+  }));
+  const marks = xValues.map((_, i) => {
+    const g = svg(byId('dots'), 'g', { class: 'point', tabindex: 0, role: 'button', 'data-index': i });
+    svg(g, 'circle', { class: 'handle', r: 14 });
+    svg(g, 'circle', { class: 'dot', r: 6.5 });
+    g.addEventListener('focus', () => { if (!animation) select(i); });
+    g.addEventListener('keydown', e => keyboardMove(e, i));
+    return g;
+  });
+
+  function measure() {
+    const {width: w, height: h} = chart.getBoundingClientRect();
+    if (!w || !h) return;
+    chart.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+    const narrow = w < 500;
+    const countSpan = Math.min(w * (narrow ? .19 : .16), h * .22, 140);
+    const left = countSpan + (narrow ? 34 : 48), right = w - (narrow ? 14 : 23);
+    const top = 30, bottom = h - countSpan - (narrow ? 30 : 41);
+    layout = { left, right, top, bottom, width: right - left, height: bottom - top,
+      yBase: left - (narrow ? 26 : 36), xBase: bottom + (narrow ? 24 : 30),
+      unit: countSpan / points.length };
+    attrs(byId('clip-rect'), { x: left, y: top, width: layout.width, height: layout.height });
+    const frame = byId('frame');
+    frame.replaceChildren();
+    for (const t of [0, 2, 4, 6, 8, 10]) {
+      if (t > 0) {
+        segment(frame, px(t), top, px(t), bottom, 'grid');
+        segment(frame, left, py(t), right, py(t), 'grid');
+      }
+      label(frame, px(t), bottom + (narrow ? 17 : 21), t, 'tick');
+      label(frame, left - 7, py(t) + 5, t, 'tick', 'end');
+    }
+    segment(frame, left, top, left, bottom, 'axis');
+    segment(frame, left, bottom, right, bottom, 'axis');
+    segment(frame, layout.yBase, top, layout.yBase, bottom, 'ruler');
+    segment(frame, left, layout.xBase, right, layout.xBase, 'ruler');
+    label(frame, left, top - 12, 'y', 'variable');
+    label(frame, right + (narrow ? 2 : 8), bottom - 8, 'x', 'variable', 'start');
+    // One small count ruler on each margin sets the scale for the bars.
+    const countStep = narrow ? 15 : 10;
+    segment(frame, layout.yBase - countSpan, bottom, layout.yBase, bottom, 'ruler');
+    segment(frame, left, layout.xBase, left, layout.xBase + countSpan, 'ruler');
+    for (let n = 0; n <= points.length; n += countStep) {
+      const x = layout.yBase - n * layout.unit, y = layout.xBase + n * layout.unit;
+      segment(frame, x, bottom, x, bottom + 4, 'ruler');
+      segment(frame, left - 4, y, left, y, 'ruler');
+      label(frame, x, bottom + 17, n, 'count-tick');
+      label(frame, left - 7, y + 4, n, 'count-tick', 'end');
+    }
+    const countLabel = label(frame, layout.yBase - countSpan / 2, bottom + 36, 'Count', 'count-tick');
+    countLabel.setAttribute('font-weight', 600);
+    render();
+  }
+
+  function drawBars() {
+    const {left, width, height, yBase, xBase, unit} = layout;
+    const p = selected === null ? null : points[selected];
+    for (let i = 0; i < bins; i++) {
+      const xCount = counts.x[i] * unit, yCount = counts.y[i] * unit;
+      attrs(bars[i].x, { x: left + i * width / bins + 0.7, y: xBase,
+        width: Math.max(0, width / bins - 1.4), height: xCount });
+      attrs(bars[i].y, { x: yBase - yCount, y: py((i + 1) * max / bins) + 0.7,
+        width: yCount, height: Math.max(0, height / bins - 1.4) });
+      bars[i].x.classList.toggle('selected', !!p && bin(p.x) === i);
+      bars[i].y.classList.toggle('selected', !!p && bin(p.y) === i);
+    }
+  }
+  function render() {
+    if (!layout) return;
+    drawBars();
+    points.forEach((p, i) => {
+      attrs(marks[i], { transform: 'translate(' + px(p.x) + ' ' + py(p.y) + ')',
+        'aria-label': 'Point ' + (i + 1) + ', x ' + fixed(p.x) + ', y ' + fixed(p.y),
+        'aria-pressed': i === selected });
+    });
+    const { slope, intercept, r } = statistics();
+    byId('r').textContent = r === null ? 'undefined' : fixed(r);
+    byId('r2').textContent = r === null ? 'undefined' : fixed(r * r);
+    const sign = slope < 0 && fixed(Math.abs(slope)) !== '0.00' ? ' − ' : ' + ';
+    byId('equation').innerHTML = slope === null ? 'Undefined' :
+      '<i class="math">ŷ</i> = ' + fixed(intercept) + sign + fixed(Math.abs(slope)) + '<i class="math">x</i>';
+    fit.setAttribute('visibility', slope !== null && lineToggle.checked ? 'visible' : 'hidden');
+    if (slope !== null) attrs(fit, { x1: px(0), x2: px(max), y1: py(intercept), y2: py(intercept + max * slope) });
+    guides.setAttribute('visibility', selected === null ? 'hidden' : 'visible');
+    halo.setAttribute('visibility', selected === null ? 'hidden' : 'visible');
+    if (selected !== null) {
+      const x = px(points[selected].x), y = py(points[selected].y);
+      attrs(guides.children[0], { x1: layout.left, x2: x, y1: y, y2: y });
+      attrs(guides.children[1], { x1: x, x2: x, y1: y, y2: layout.bottom });
+      attrs(halo, { cx: x, cy: y, r: 10.5 });
+    }
+  }
+  function select(i) { selected = i; render(); }
+  function announce() {
+    byId('announcement').textContent = 'Correlation ' + byId('r').textContent +
+      '. R squared ' + byId('r2').textContent + '. Fitted line ' + byId('equation').textContent;
+  }
+  function endDrag() {
+    if (!drag) return;
+    const pointer = drag.pointer;
+    drag = null;
+    chart.classList.remove('dragging');
+    if (chart.hasPointerCapture(pointer)) chart.releasePointerCapture(pointer);
+    announce();
+  }
+  function localPosition(e) {
+    return new DOMPoint(e.clientX, e.clientY).matrixTransform(chart.getScreenCTM().inverse());
+  }
+  chart.addEventListener('pointerdown', e => {
+    if (animation || drag || e.button !== 0) return;
+    if (!e.target.closest('.point')) { select(null); return; }
+    const pos = localPosition(e);
+    // Prefer the nearest center where enlarged hit targets overlap.
+    let nearest = Infinity, index = 0;
+    points.forEach((p, i) => {
+      const distance = Math.hypot(px(p.x) - pos.x, py(p.y) - pos.y);
+      if (distance < nearest) { nearest = distance; index = i; }
+    });
+    e.preventDefault();
+    marks[index].focus({preventScroll:true});
+    select(index);
+    drag = { index, pointer: e.pointerId, dx: px(points[index].x) - pos.x, dy: py(points[index].y) - pos.y };
+    chart.classList.add('dragging');
+    chart.setPointerCapture(e.pointerId);
+  });
+  function movePoint(i, x, y) {
+    points[i] = { x: Math.round(clamp(x) * 100) / 100, y: Math.round(clamp(y) * 100) / 100 };
+    tally();
+    render();
+  }
+  chart.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.pointer) return;
+    const pos = localPosition(e);
+    movePoint(drag.index, (pos.x + drag.dx - layout.left) / layout.width * max,
+      (layout.bottom - pos.y - drag.dy) / layout.height * max);
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    chart.addEventListener(type, e => { if (drag && e.pointerId === drag.pointer) endDrag(); });
+  }
+  function keyboardMove(e, i) {
+    if (animation || drag) return;
+    if (e.key === 'Escape') { e.preventDefault(); select(null); return; }
+    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); select(i); return; }
+    const offsets = {ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,1], ArrowDown:[0,-1]};
+    const delta = offsets[e.key];
+    if (!delta) return;
+    e.preventDefault();
+    selected = i;
+    const step = e.shiftKey ? 1 : 0.1;
+    movePoint(i, points[i].x + step * delta[0], points[i].y + step * delta[1]);
+    announce();
+  }
+
+  function stopShuffle() {
+    if (animation) cancelAnimationFrame(animation.frame);
+    animation = null;
+    shuffleButton.disabled = false;
+    chart.classList.remove('shuffling');
+  }
+  function restore() {
+    stopShuffle();
+    endDrag();
+    selected = null;
+    points = xValues.map((x, i) => ({ x, y: patterns[pattern][i] }));
+    tally();
+    render();
+    if (layout) announce();
+  }
+  function shuffle() {
+    if (animation) return;
+    endDrag();
+    const start = points.map(p => p.y);
+    const end = start.slice();
+    // Fisher–Yates operates on the current values, including all edits and ties.
+    for (let i = end.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [end[i], end[j]] = [end[j], end[i]];
+    }
+    selected = null;
+    // Count the actual observations only. Interpolated positions are motion frames.
+    const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 950;
+    const begun = performance.now();
+    animation = { frame: 0 };
+    shuffleButton.disabled = true;
+    chart.classList.add('shuffling');
+    function step(now) {
+      const t = duration ? Math.min(1, (now - begun) / duration) : 1;
+      const ease = t * t * (3 - 2 * t);
+      points.forEach((p, i) => { p.y = t === 1 ? end[i] : start[i] + (end[i] - start[i]) * ease; });
+      render();
+      if (t < 1) animation.frame = requestAnimationFrame(step);
+      else { stopShuffle(); announce(); }
+    }
+    step(begun);
+  }
+  document.querySelectorAll('input[name="pattern"]').forEach(input => {
+    input.addEventListener('change', () => { pattern = input.value; restore(); });
+  });
+  shuffleButton.addEventListener('click', shuffle);
+  byId('reset').addEventListener('click', () => { lineToggle.checked = true; restore(); });
+  lineToggle.addEventListener('change', render);
+  restore();
+  measure();
+  new ResizeObserver(measure).observe(chart);
+})();
+</script>
+</body>
+</html>
