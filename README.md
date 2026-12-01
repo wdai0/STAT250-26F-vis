@@ -154,15 +154,15 @@ Generated asset and visualization URLs include content versions so a refreshed p
 **Browse visualizations** opens a searchable panel grouped by `category`.
 Search matches titles, topics, and short descriptions.
 Selecting an item closes the panel and displays the visualization at its existing `#id` link; the browser Back and Forward buttons also work.
-The top navigation contains **Home**, **Real-world p-values**, and **Create your own**, alongside **Browse visualizations**.
+The desktop header contains **Home**, **Real-world p-values**, **Create your own**, and **Browse visualizations**. On narrower screens the first three links appear inside the browse drawer.
 Flashcards and Normal-based inference are available through Browse; the selected visualization's title appears in its page rather than as another top-level navigation item.
-**Open on its own** and **Download** remain available in the toolbar.
-The panel supports keyboard navigation and Escape to close, and adapts to small screens.
+The activity toolbar groups **Open on its own** and **Download** above the current visualization.
+The browse panel starts closed. It docks beside the activity on wide screens and opens as a modal drawer on narrower screens. Both support keyboard navigation and Escape to close.
 Homepage topic shortcuts use the same registry and groups, so no separate navigation list needs maintaining.
 The highlighted Browse button counts entries with `kind: "visualization"`; guides appear in the searchable collection under **Guides**.
 The `homepage` ID in `site.json` selects the initial visualization; `#home` is an alias.
 The build rejects a homepage ID that is missing from the registry.
-The Galton animation suspends while its panel is hidden or the browse dialog is open, and preserves its current run.
+The Galton animation can run beside the desktop panel. It suspends while the activity is hidden or covered by the modal drawer and preserves its current run.
 Loaded visualizations retain their current controls and simulations when switching between them.
 
 ## Add a visualization

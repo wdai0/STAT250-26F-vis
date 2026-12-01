@@ -6,9 +6,14 @@
   const entries = site.visualizations;
   const browseButton = document.querySelector('#browse-button');
   const dialog = document.querySelector('#browse-dialog');
+  const desktopBrowse = window.matchMedia('(min-width: 64rem)');
+  const courseLinks = document.querySelector('#course-links');
+  const headerLinks = document.querySelector('#header-links');
+  const drawerLinks = document.querySelector('#drawer-links');
   const search = document.querySelector('#visualization-search');
   const clearSearch = document.querySelector('#clear-search');
   const results = document.querySelector('#browse-results');
+  const activityTopic = document.querySelector('#activity-topic');
   const homeId = site.homepage || entries[0]?.id;
   const guideId = 'create-your-own';
   const guideLink = document.querySelector('#create-link');
@@ -16,6 +21,7 @@
   const papersLink = document.querySelector('#papers-link');
   let activeId = homeId;
   let focusOnRoute = false;
+  let browseOpener = browseButton;
   const panels = document.querySelector('#visualization-panels');
   const allIds = entries.map(entry => entry.id);
   const mounted = new Map();
@@ -130,27 +136,65 @@
       : 'No visualizations have been added yet.'));
   }
 
-  function openBrowser(query = '') {
+  function syncBrowserState() {
+    browseButton.setAttribute('aria-expanded', String(dialog.open));
+    document.body.classList.toggle('browse-open', dialog.open);
+    syncVisibility();
+  }
+
+  function showBrowser() {
+    if (desktopBrowse.matches) dialog.show();
+    else dialog.showModal();
+    syncBrowserState();
+    search.focus({preventScroll: true});
+  }
+
+  function openBrowser(query = '', opener = browseButton) {
+    browseOpener = opener;
     search.value = query;
     filterCollection();
-    dialog.showModal();
-    browseButton.setAttribute('aria-expanded', 'true');
-    document.body.classList.add('browse-open');
-    syncVisibility();
-    search.focus();
+    if (dialog.open) search.focus();
+    else showBrowser();
   }
-  browseButton.addEventListener('click', () => openBrowser());
-  document.querySelector('#browse-more').addEventListener('click', () => openBrowser());
-  document.querySelector('#browse-close').addEventListener('click', () => dialog.close());
-  dialog.addEventListener('close', () => {
-    browseButton.setAttribute('aria-expanded', 'false');
-    document.body.classList.remove('browse-open');
-    syncVisibility();
+
+  function dismissBrowser() {
+    dialog.close();
+    const target = browseOpener.getClientRects().length ? browseOpener : browseButton;
+    target.focus({preventScroll: true});
+  }
+
+  function updateBrowseLayout() {
+    // A native dialog must close before it can switch between modal and docked.
+    const wasOpen = dialog.open;
+    if (wasOpen) dialog.close();
+    const destination = desktopBrowse.matches ? headerLinks : drawerLinks;
+    destination.append(courseLinks);
+    if (wasOpen) showBrowser();
+  }
+  desktopBrowse.addEventListener('change', updateBrowseLayout);
+  updateBrowseLayout();
+  browseButton.addEventListener('click', () => {
+    if (dialog.open) dismissBrowser();
+    else openBrowser();
+  });
+  document.querySelector('#browse-more').addEventListener('click', event => openBrowser('', event.currentTarget));
+  activityTopic.addEventListener('click', () => openBrowser(activityTopic.textContent, activityTopic));
+  document.querySelector('#browse-close').addEventListener('click', dismissBrowser);
+  dialog.addEventListener('close', syncBrowserState);
+  dialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    dismissBrowser();
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && desktopBrowse.matches && dialog.open && !event.defaultPrevented) {
+      event.preventDefault();
+      dismissBrowser();
+    }
   });
   dialog.addEventListener('click', event => {
     const bounds = dialog.getBoundingClientRect();
     if (event.target === dialog && (event.clientX < bounds.left || event.clientX > bounds.right
-        || event.clientY < bounds.top || event.clientY > bounds.bottom)) dialog.close();
+        || event.clientY < bounds.top || event.clientY > bounds.bottom)) dismissBrowser();
   });
   search.addEventListener('input', filterCollection);
   clearSearch.addEventListener('click', () => {
@@ -176,17 +220,18 @@
     button.type = 'button';
     button.setAttribute('aria-haspopup', 'dialog');
     button.setAttribute('aria-controls', 'browse-dialog');
-    button.append(element('span', '', `${group.length} visualization${group.length === 1 ? '' : 's'} →`));
-    button.addEventListener('click', () => openBrowser(category));
+    button.append(element('span', '', `${group.length} visualization${group.length === 1 ? '' : 's'}`));
+    button.addEventListener('click', () => openBrowser(category, button));
     document.querySelector('#topic-links').append(button);
   }
 
-  function notifyVisibility(frame, visible) {
+  function notifyVisibility(frame, selected) {
+    const visible = selected && (desktopBrowse.matches || !dialog.open);
     frame.contentWindow?.postMessage({type: 'stat250:visibility', visible}, window.location.origin);
   }
 
   function syncVisibility() {
-    for (const {panel, frame} of mounted.values()) notifyVisibility(frame, !panel.hidden && !dialog.open);
+    for (const {panel, frame} of mounted.values()) notifyVisibility(frame, !panel.hidden);
   }
 
   function mount(entry) {
@@ -195,7 +240,7 @@
     frame.title = entry.title;
     frame.src = entry.file;
     frame.addEventListener('load', () => {
-      notifyVisibility(frame, !panel.hidden && !dialog.open);
+      notifyVisibility(frame, !panel.hidden);
       // The files are hosted together, so measure the actual content rather than
       // requiring individual visualizations to implement a messaging protocol.
       const body = frame.contentDocument?.body;
@@ -230,7 +275,7 @@
     document.querySelector('#home-collection').hidden = id !== homeId;
     for (const [key, value] of mounted) {
       value.panel.hidden = key !== id;
-      notifyVisibility(value.frame, key === id && !dialog.open);
+      notifyVisibility(value.frame, key === id);
       if (key === id && value.resize) requestAnimationFrame(value.resize);
     }
     activeId = id;
@@ -247,6 +292,8 @@
     const actions = document.querySelector('#visualization-actions');
     actions.hidden = !entry;
     if (entry) {
+      activityTopic.textContent = entry.category;
+      activityTopic.setAttribute('aria-label', `Browse ${entry.category}`);
       const open = document.querySelector('#open-visualization');
       const download = document.querySelector('#download-visualization');
       open.href = entry.file;
